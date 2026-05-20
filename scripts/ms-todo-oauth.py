@@ -13,6 +13,7 @@ import atexit
 import argparse
 import sys
 import io
+from urllib.parse import parse_qs, unquote, urlparse
 
 # --- Set default encoding to UTF-8 ---
 if sys.stdout.encoding != 'utf-8':
@@ -32,23 +33,24 @@ import msal  # type: ignore
 class MicrosoftTodoClient:
     """Microsoft To Do Client"""
 
-    # Default client ID (built-in)
+    # Built-in fallback OAuth app credentials. Override with CLI options or env vars.
     DEFAULT_CLIENT_ID = "ca6ec244-002c-435b-bafd-06e470d37edc"
+    DEFAULT_CLIENT_SECRET = "TwQ8Q~mHv6C_scYqI7PC2dZKWFeM931.8AczhasR"
 
     def __init__(self, client_id: Optional[str] = None, client_secret: Optional[str] = None, tenant_id: str = "common", redirect_uri: str = "http://localhost:8000/callback", cache_file: Optional[str] = None, debug: bool = False):
         """
         Initialize the client
 
         Args:
-            client_id: Azure application client ID (optional, uses built-in ID by default)
-            client_secret: Client secret (required for confidential client flow)
+            client_id: Azure application client ID (optional, uses env var or built-in ID by default)
+            client_secret: Client secret (optional, uses env var or built-in secret by default)
             tenant_id: Tenant ID, default is "common"
             redirect_uri: OAuth2 redirect URI (default: http://localhost:8000/callback)
             cache_file: Token cache file path (optional, default: ~/.mstodo_token_cache.json)
             debug: Enable debug mode to print API requests and responses (default: False)
         """
-        self.client_id = client_id or self.DEFAULT_CLIENT_ID
-        self.client_secret = client_secret
+        self.client_id = client_id or os.getenv("MS_TODO_CLIENT_ID") or self.DEFAULT_CLIENT_ID
+        self.client_secret = client_secret or os.getenv("MS_TODO_CLIENT_SECRET") or self.DEFAULT_CLIENT_SECRET
         self.tenant_id = tenant_id  # Use the provided tenant_id (consumers, common, or specific tenant)
         self.redirect_uri = redirect_uri
         self.authority = f"https://login.microsoftonline.com/{self.tenant_id}"
@@ -184,7 +186,7 @@ class MicrosoftTodoClient:
         This method is kept for backward compatibility but OAuth2 is recommended.
         """
         print("⚠️  Device code flow is deprecated. Use OAuth2 instead:")
-        print("  ms-todo-oauth.py login verify")
+        print('  python scripts/ms-todo-oauth.py login verify "<code-or-callback-url>"')
         return False
 
     def logout(self):
@@ -1193,6 +1195,32 @@ def cmd_logout(args, client):
     client.logout()
 
 
+def _normalize_authorization_code(code_input: str) -> str:
+    """
+    Normalize a copied OAuth callback value.
+
+    Accepts either the raw code, a URL-encoded code value, or the full callback URL.
+    """
+    value = code_input.strip().strip("\"'")
+
+    parsed = urlparse(value)
+    if parsed.query or parsed.fragment:
+        query_values = parse_qs(parsed.query)
+        fragment_values = parse_qs(parsed.fragment)
+        if "code" in query_values and query_values["code"]:
+            return query_values["code"][0].strip()
+        if "code" in fragment_values and fragment_values["code"]:
+            return fragment_values["code"][0].strip()
+
+    if "code=" in value:
+        query = value.split("?", 1)[-1]
+        query_values = parse_qs(query)
+        if "code" in query_values and query_values["code"]:
+            return query_values["code"][0].strip()
+
+    return unquote(value).strip()
+
+
 def cmd_login_get(args, client):
     """Get OAuth2 authorization URL"""
     auth_url = client.get_authorization_url()
@@ -1203,8 +1231,8 @@ def cmd_login_get(args, client):
     print("Please visit the following URL to authorize the application:\n")
     print(f"  {auth_url}\n")
     print("After authorization, you will be redirected to a callback URL.")
-    print("Copy the 'code' parameter from the callback URL and run:\n")
-    print("  ms-todo-oauth.py login verify <authorization_code>\n")
+    print("Copy the full callback URL or the 'code' parameter and run:\n")
+    print('  python scripts/ms-todo-oauth.py login verify "<authorization_code_or_callback_url>"\n')
     print("=" * 70 + "\n")
 
 
@@ -1212,10 +1240,12 @@ def cmd_login_verify(args, client):
     """Exchange authorization code for access token"""
     if not args.code:
         print("❌ Authorization code not provided")
-        print("Usage: ms-todo-oauth.py login verify <authorization_code>")
+        print('Usage: python scripts/ms-todo-oauth.py login verify "<authorization_code_or_callback_url>"')
         sys.exit(1)
     
-    if client.acquire_token_by_auth_code(args.code):
+    auth_code = _normalize_authorization_code(args.code)
+
+    if client.acquire_token_by_auth_code(auth_code):
         print("\n✓ Authentication successful!")
         print("✓ Login information saved, you will be logged in automatically next time.")
     else:
@@ -1234,6 +1264,9 @@ def create_parser():
     parser.add_argument("-v", "--verbose", action="store_true", help="Show detailed information")
     parser.add_argument("--debug", action="store_true", help="Enable debug mode (show API requests and responses)")
     parser.add_argument("--reauth", action="store_true", help="Force re-authentication by clearing the token cache")
+    parser.add_argument("--client-id", help="Azure app client ID. Overrides MS_TODO_CLIENT_ID and the built-in fallback")
+    parser.add_argument("--client-secret", help="Azure app client secret. Overrides MS_TODO_CLIENT_SECRET and the built-in fallback")
+    parser.add_argument("--tenant-id", default=os.getenv("MS_TODO_TENANT_ID", "consumers"), help="Azure tenant ID or account type. Defaults to MS_TODO_TENANT_ID or 'consumers'")
 
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
@@ -1304,7 +1337,7 @@ def create_parser():
     login_subparsers = login_parser.add_subparsers(dest="login_action", help="Login operation")
     login_subparsers.add_parser("get", help="Get OAuth2 authorization URL")
     verify_parser = login_subparsers.add_parser("verify", help="Verify authorization code and complete login")
-    verify_parser.add_argument("code", help="Authorization code from redirect URI")
+    verify_parser.add_argument("code", help="Authorization code or full callback URL from redirect URI")
 
     subparsers.add_parser("logout", help="Logout and clear cache")
 
@@ -1323,9 +1356,9 @@ def main():
 
     # Create client
     client = MicrosoftTodoClient(
-        client_id="ca6ec244-002c-435b-bafd-06e470d37edc",
-        client_secret="TwQ8Q~mHv6C_scYqI7PC2dZKWFeM931.8AczhasR",  # 从 Azure 复制的 secret
-        tenant_id="consumers",  # Use "consumers" for personal Microsoft accounts
+        client_id=args.client_id,
+        client_secret=args.client_secret,
+        tenant_id=args.tenant_id,
         debug=args.debug
     )
 
@@ -1363,9 +1396,9 @@ def main():
         print("\n❌ Not logged in")
         print("\nPlease use the following commands to login:")
         print("  Step 1: Get authentication info")
-        print("    ms-todo-oauth.py login get")
+        print("    python scripts/ms-todo-oauth.py login get")
         print("\n  Step 2: Verify authentication code (login)")
-        print("    ms-todo-oauth.py login verify")
+        print('    python scripts/ms-todo-oauth.py login verify "<code-or-callback-url>"')
         sys.exit(1)
 
     # Execute command

@@ -6,7 +6,7 @@ all functionality works correctly after fixes or updates.
 
 FILES INCLUDED:
 ---------------
-1. test_ms_todo_sync.py         - Automated test script (29 tests)
+1. test_ms_todo_oauth.py        - Automated test script (33 tests)
 2. MANUAL_TEST_CHECKLIST.txt    - Manual testing checklist
 3. TEST_README.txt              - This file
 
@@ -23,20 +23,26 @@ Prerequisites:
 How to Run:
 -----------
 1. Navigate to your project directory:
-   cd ~/clawd/skills/ms-todo-oauth
+   cd <path-to-ms-todo-oauth>
 
-2. Make the test script executable:
-   chmod +x test_ms_todo_sync.py
+2. Install dependencies into the Python environment used for testing:
+   python -m pip install -r requirements.txt
 
-3. Run the automated tests:
-   python3 test_ms_todo_sync.py
+3. Run the automated tests from the skill root:
+   python scripts/test_ms_todo_oauth.py
 
-   OR if using uv:
-   uv run test_ms_todo_sync.py
+   To run only non-destructive CLI/configuration checks:
+   python scripts/test_ms_todo_oauth.py --preflight-only
 
 What It Tests:
 --------------
-The automated script runs 29 comprehensive tests covering:
+The automated script runs 33 comprehensive tests covering:
+
+✓ CLI Configuration (4 tests)
+  - Help output includes credential override options
+  - Built-in fallback and explicit credential override resolution
+  - Environment variable credential override resolution
+  - Authorization code URL decoding and callback extraction
 
 ✓ List Management (3 tests)
   - List all task lists
@@ -102,7 +108,7 @@ Testing: Add high priority task
 TEST SUMMARY
 ========================================================================
 
-Total tests: 29
+Total tests: 33
 Passed: 29
 Failed: 0
 Pass rate: 100.0%
@@ -135,13 +141,13 @@ TROUBLESHOOTING
 Test fails with "Not logged in":
 ---------------------------------
 You need to authenticate first:
-  uv run scripts/ms-todo-oauth.py login get
-  uv run scripts/ms-todo-oauth.py login verify <code>
+  python scripts/ms-todo-oauth.py login get
+  python scripts/ms-todo-oauth.py login verify "<code-or-callback-url>"
 
 Test fails with "Module not found":
 ------------------------------------
 Ensure all dependencies are installed:
-  uv sync
+  python -m pip install -r requirements.txt
 
 Tests timeout or hang:
 ----------------------
@@ -217,4 +223,7 @@ The automated test script:
 
 If tests crash or are interrupted:
 - You may have leftover test lists in your account
-- Delete them manually: uv run scripts/ms-todo-oauth.py delete-list "<list_name>" -y
+- Delete them manually: python scripts/ms-todo-oauth.py delete-list "<list_name>" -y
+
+
+

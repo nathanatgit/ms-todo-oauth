@@ -1,20 +1,31 @@
 MS-TODO-OAUTH QUICK REFERENCE
 ============================
 
+Run commands from the skill root. The canonical command prefix is:
+  python scripts/ms-todo-oauth.py
+
+If older examples below show a bare "ms-todo-oauth" command, use the
+canonical prefix above unless you have installed your own console entry point.
+
+Optional credential overrides:
+  $env:MS_TODO_CLIENT_ID = "<your-client-id>"
+  $env:MS_TODO_CLIENT_SECRET = "<your-client-secret>"
+  python scripts/ms-todo-oauth.py --client-id "<id>" --client-secret "<secret>" lists
+
 QUICK START
 -----------
 1. Login:
-   uv run scripts/ms-todo-oauth login get
-   uv run scripts/ms-todo-oauth login verify <code>
+   python scripts/ms-todo-oauth.py login get
+   python scripts/ms-todo-oauth.py login verify "<code-or-callback-url>"
 
 2. List your task lists:
-   uv run scripts/ms-todo-oauth lists
+   python scripts/ms-todo-oauth.py lists
 
 3. Add a task:
-   uv run scripts/ms-todo-oauth add -l "任务" "My task"
+   python scripts/ms-todo-oauth.py add -l "任务" "My task"
 
 4. List tasks:
-   uv run scripts/ms-todo-oauth tasks "任务"
+   python scripts/ms-todo-oauth.py tasks "任务"
 
 
 COMMON COMMANDS
@@ -23,7 +34,7 @@ COMMON COMMANDS
 Authentication:
 ---------------
 Login:                  ms-todo-oauth login get
-Complete login:         ms-todo-oauth login verify <code>
+Complete login:         ms-todo-oauth login verify "<code-or-callback-url>"
 Logout:                 ms-todo-oauth logout
 
 List Management:
@@ -162,7 +173,7 @@ TESTING
 =======
 
 Run comprehensive tests:
-  python3 test_ms_todo_sync.py
+  python scripts/test_ms_todo_oauth.py
 
 Manual testing:
   See MANUAL_TEST_CHECKLIST.txt
@@ -172,8 +183,8 @@ TROUBLESHOOTING
 ===============
 
 "Not logged in":
-  uv run scripts/ms-todo-oauth login get
-  uv run scripts/ms-todo-oauth login verify <code>
+  python scripts/ms-todo-oauth.py login get
+  python scripts/ms-todo-oauth.py login verify "<code-or-callback-url>"
 
 "List not found":
   Check exact list name: ms-todo-oauth lists
@@ -198,3 +209,4 @@ FOR MORE HELP
 - Full documentation: See main README
 - Test suite: See TEST_README.txt
 - Manual checklist: See MANUAL_TEST_CHECKLIST.txt
+

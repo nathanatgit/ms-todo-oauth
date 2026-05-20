@@ -1,12 +1,11 @@
 ---
 name: ms-todo-oauth
 description: >
-  A robust CLI skill to manage Microsoft To Do tasks via Microsoft Graph API.
-  Supports full task lifecycle management including lists, tasks with priorities,
-  due dates, reminders, recurrence patterns, views, search, and data export.
-  Includes comprehensive test suite for reliability.
-  THIS IS A REVISED OAUTH2-BASED VERSION OF ms-todo-sync with AI ASSISTANCE.
-  ALL CREDITS TO THE ORIGINAL AUTHOR.
+  Manage Microsoft To Do lists and tasks through a local Python CLI backed by
+  Microsoft Graph OAuth. Use when an agent needs to inspect, add, complete, delete,
+  search, export, or summarize Microsoft To Do tasks, including priorities, due
+  dates, reminders, recurrence, and list selection. Requires local dependency
+  setup and an interactive OAuth authorization-code login on first use.
 metadata:
   version: 1.0.5
   author: yalonghan@gmaill.com
@@ -14,28 +13,32 @@ metadata:
   tags: [productivity, task-management, microsoft-todo, cli, graph-api, tested]
   category: productivity
   tested: true
-  test_coverage: 29 comprehensive tests
+  test_coverage: 33 comprehensive tests
 ---
 # ms-todo-oauth
 
 A fully-tested Microsoft To Do command-line client for managing tasks and lists via Microsoft Graph API.
 
-## ⚠️This is a oauth based script. It contains a generated Azure Client ID and Secret ID
+## Security and OAuth App Credentials
 
-IF YOU WORRIED ABOUT YOUR PRIVACY, CONSIDER REPLACING THEM TO YOUR OWN IN `scripts\ms-todo-oauth.py`.
-Just search for values below:
+This skill uses OAuth authorization-code login through Microsoft Graph. The script has built-in fallback Azure app credentials, but agents should prefer caller-provided credentials when available. Treat any committed client secret as public and rotate or revoke it before distributing this skill for sensitive accounts.
 
-`client_id="ca6ec244……`
+Credential precedence:
 
-`client_secret="TwQ8Q……`
+1. Global CLI options: `--client-id`, `--client-secret`, `--tenant-id`
+2. Environment variables: `MS_TODO_CLIENT_ID`, `MS_TODO_CLIENT_SECRET`, `MS_TODO_TENANT_ID`
+3. Built-in fallback values in `scripts/ms-todo-oauth.py`
 
-To generate your app client ID and secret ID, you need to go portal.azure.com, navigate to Microsoft Entra ID > App registrations > New registration.
+Recommended handling:
 
-If you prefer ID only you can access, choose "Personal accounts only" in "Supported account types" when regeistering. otherwise, choose "Any Entra ID Tenant + Peronal Microsoft accounts" for public account support.
+1. Register your own app at portal.azure.com: Microsoft Entra ID > App registrations > New registration.
+2. For personal Microsoft accounts only, select "Personal Microsoft accounts only". For broader use, select the account type that matches your target users.
+3. Add Microsoft Graph delegated permission `Tasks.ReadWrite`; add `Tasks.ReadWrite.Shared` only if shared-list access is needed.
+4. Generate a client secret under Certificates & secrets.
+5. Set `MS_TODO_CLIENT_ID` and `MS_TODO_CLIENT_SECRET`, or pass `--client-id` and `--client-secret` before the subcommand.
+6. If the existing secret has been published, rotate or revoke it in Azure.
 
-After creation, in API permissions, add "Microsoft Graph" > "Delegated permissions" > "Tasks.ReadWrite" (and "Tasks.ReadWrite.Shared" if you need) permission. Then click "Grant admin consent for …" to grant the permission.
-
-After creating the app, go to Certificates & secrets to generate a new client secret. Then replace the values in the script with your own.
+Do not print or paste client secrets in user-facing responses or logs.
 
 ## ✨ Features
 
@@ -46,13 +49,13 @@ After creating the app, go to Certificates & secrets to generate a new client se
 - 📊 **Multiple Views**: Today, overdue, pending, statistics
 - 🔍 **Powerful Search**: Find tasks across all lists
 - 💾 **Data Export**: Export all tasks to JSON
-- 🧪 **Fully Tested**: 29 comprehensive automated tests
+- 🧪 **Fully Tested**: 33 comprehensive automated tests
 - 🌐 **Unicode Support**: Full support for Chinese characters and emojis
 
 ## Prerequisites
 
 1. **Python >= 3.9** must be installed
-2. **uv** (Python package manager) recommended. Install via `pip install uv` or see https://docs.astral.sh/uv/
+2. **Dependencies** from `requirements.txt`: `msal` and `requests`
 3. **Working directory**: All commands MUST be run from the root of this skill (the directory containing this SKILL.md file)
 4. **Network access**: Requires internet access to Microsoft Graph API endpoints
 5. **Microsoft Account**: Personal Microsoft account (Hotmail, Outlook.com) or work/school account
@@ -63,50 +66,56 @@ After creating the app, go to Certificates & secrets to generate a new client se
 
 ### First-Time Setup
 
-Before using this skill for the first time, dependencies must be installed:
+Before using this skill for the first time, dependencies must be installed. This repository does not include `pyproject.toml` or `uv.lock`, so do not use `uv sync` unless those files are added later.
 
 ```bash
 # Navigate to skill directory
 cd <path-to-ms-todo-oauth>
 
-# Install dependencies using uv (recommended - creates isolated environment)
-uv sync
+# Install dependencies into the active Python/Conda environment
+python -m pip install -r requirements.txt
 
-# Alternative: Install dependencies with pip (uses global/active Python environment)
-pip install -r requirements.txt
+# Optional: set your own Azure app credentials for the current PowerShell session
+$env:MS_TODO_CLIENT_ID = "<your-client-id>"
+$env:MS_TODO_CLIENT_SECRET = "<your-client-secret>"
+$env:MS_TODO_TENANT_ID = "consumers"
+
+# Optional uv one-shot without a project file
+uv run --with-requirements requirements.txt python scripts/ms-todo-oauth.py --help
 ```
 
 **Dependencies:**
 
 - `msal` (Microsoft Authentication Library) - Official Microsoft OAuth library
 - `requests` - HTTP client for API calls
-- Specified in `requirements.txt` and `pyproject.toml`
-- `uv` creates an isolated virtual environment to avoid conflicts
+- Specified in `requirements.txt`
 
 ### Environment Verification
 
 After installation, verify the setup:
 
 ```bash
-# Check if uv can find the script
-uv run scripts/ms-todo-oauth.py --help
+# Check if Python can import dependencies and load the script
+python scripts/ms-todo-oauth.py --help
 
 # Expected: Command help text should be displayed
 ```
 
 **Troubleshooting:**
 
-- If `uv: command not found`, install uv: `pip install uv`
-- If `Python not found`, install Python 3.9 or higher from https://python.org
-- If script fails with import errors, ensure dependencies are installed: `uv sync`
+- If `Python not found`, install Python 3.9 or higher or activate the environment where dependencies were installed.
+- If script fails with import errors, run `python -m pip install -r requirements.txt` in the same environment used to run the script.
 
 ### Testing (Optional but Recommended)
 
 Verify all functionality works correctly:
 
 ```bash
-# Run comprehensive automated test suite (29 tests)
-python3 test_ms_todo_oauth.py
+# Run comprehensive automated test suite (33 tests)
+python scripts/test_ms_todo_oauth.py
+
+# Run only non-destructive CLI/configuration checks
+python scripts/test_ms_todo_oauth.py --preflight-only
 
 # Expected: All tests pass (100% pass rate)
 ```
@@ -127,7 +136,7 @@ See [Testing](#testing) section for details.
 All commands follow this pattern:
 
 ```
-uv run scripts/ms-todo-oauth.py [GLOBAL_OPTIONS] <command> [COMMAND_OPTIONS]
+python scripts/ms-todo-oauth.py [GLOBAL_OPTIONS] <command> [COMMAND_OPTIONS]
 ```
 
 ### Global Options
@@ -137,12 +146,16 @@ uv run scripts/ms-todo-oauth.py [GLOBAL_OPTIONS] <command> [COMMAND_OPTIONS]
 | `-v, --verbose` | Show detailed information (IDs, dates, notes).**Must be placed BEFORE the subcommand.**                                       |
 | `--debug`       | Enable debug mode to display API requests and responses. Useful for troubleshooting.**Must be placed BEFORE the subcommand.** |
 | `--reauth`      | Force re-authentication by clearing the token cache and starting fresh login                                                        |
+| `--client-id`   | Azure app client ID. Overrides `MS_TODO_CLIENT_ID` and the built-in fallback. **Must be placed BEFORE the subcommand.**       |
+| `--client-secret` | Azure app client secret. Overrides `MS_TODO_CLIENT_SECRET` and the built-in fallback. **Must be placed BEFORE the subcommand.** |
+| `--tenant-id`   | Azure tenant ID or account type. Defaults to `MS_TODO_TENANT_ID` or `consumers`. **Must be placed BEFORE the subcommand.**    |
 
 > ⚠️ **Common mistake**: Global options MUST come before the subcommand.
 >
-> - ✅ `uv run scripts/ms-todo-oauth.py -v lists`
-> - ✅ `uv run scripts/ms-todo-oauth.py --debug add "Task"`
-> - ❌ `uv run scripts/ms-todo-oauth.py lists -v`
+> - ✅ `python scripts/ms-todo-oauth.py -v lists`
+> - ✅ `python scripts/ms-todo-oauth.py --debug add "Task"`
+> - ✅ `python scripts/ms-todo-oauth.py --client-id "<id>" --client-secret "<secret>" lists`
+> - ❌ `python scripts/ms-todo-oauth.py lists -v`
 
 ---
 
@@ -153,7 +166,7 @@ Authentication uses OAuth2 authorization code flow, designed for both interactiv
 #### `login get` — Get OAuth2 authorization URL
 
 ```bash
-uv run scripts/ms-todo-oauth.py login get
+python scripts/ms-todo-oauth.py login get
 ```
 
 **Output example:**
@@ -168,9 +181,9 @@ Please visit the following URL to authorize the application:
   https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?...
 
 After authorization, you will be redirected to a callback URL.
-Copy the 'code' parameter from the callback URL and run:
+Copy the `code` parameter from the callback URL and run:
 
-  ms-todo-oauth.py login verify <authorization_code>
+  python scripts/ms-todo-oauth.py login verify <authorization_code>
 
 ======================================================================
 ```
@@ -181,7 +194,9 @@ Copy the 'code' parameter from the callback URL and run:
 2. Sign in with your Microsoft account
 3. Grant permissions when prompted
 4. You'll be redirected to a URL like: `http://localhost:8000/callback?code=M.R3_BAY.abc123...`
-5. Copy the entire code after `code=` (usually a long string starting with `M.R3_BAY.`)
+5. If the browser shows that `localhost:8000` cannot be reached, that is expected.
+6. Copy either the full callback URL or the entire `code` value after `code=`.
+7. Quote the value in the shell because Microsoft authorization codes can contain punctuation.
 
 **Agent behavior**: Present the URL to the user and explain they need to:
 
@@ -193,13 +208,14 @@ Copy the 'code' parameter from the callback URL and run:
 #### `login verify` — Complete login with authorization code
 
 ```bash
-uv run scripts/ms-todo-oauth.py login verify <authorization_code>
+python scripts/ms-todo-oauth.py login verify "<authorization_code_or_callback_url>"
 ```
 
 **Example:**
 
 ```bash
-uv run scripts/ms-todo-oauth.py login verify "M.R3_BAY.abc123def456..."
+python scripts/ms-todo-oauth.py login verify "M.R3_BAY.abc123def456..."
+python scripts/ms-todo-oauth.py login verify "http://localhost:8000/callback?code=M.R3_BAY.abc123def456..."
 ```
 
 **Output on success:**
@@ -231,7 +247,7 @@ Description: AADSTS54005: OAuth2 Authorization code was already redeemed...
 #### `logout` — Clear saved login
 
 ```bash
-uv run scripts/ms-todo-oauth.py logout
+python scripts/ms-todo-oauth.py logout
 ```
 
 Output: `✓ Login information cleared`
@@ -245,8 +261,8 @@ Only use when the user explicitly asks to switch accounts or clear login data. U
 #### `lists` — List all task lists
 
 ```bash
-uv run scripts/ms-todo-oauth.py lists
-uv run scripts/ms-todo-oauth.py -v lists  # with IDs and creation dates
+python scripts/ms-todo-oauth.py lists
+python scripts/ms-todo-oauth.py -v lists  # with IDs and creation dates
 ```
 
 **Output example:**
@@ -264,7 +280,7 @@ uv run scripts/ms-todo-oauth.py -v lists  # with IDs and creation dates
 #### `create-list` — Create a new list
 
 ```bash
-uv run scripts/ms-todo-oauth.py create-list "<name>"
+python scripts/ms-todo-oauth.py create-list "<name>"
 ```
 
 | Argument | Required | Description                                     |
@@ -274,7 +290,7 @@ uv run scripts/ms-todo-oauth.py create-list "<name>"
 **Example:**
 
 ```bash
-uv run scripts/ms-todo-oauth.py create-list "项目 A"
+python scripts/ms-todo-oauth.py create-list "项目 A"
 ```
 
 Output: `✓ List created: 项目 A`
@@ -282,7 +298,7 @@ Output: `✓ List created: 项目 A`
 #### `delete-list` — Delete a list
 
 ```bash
-uv run scripts/ms-todo-oauth.py delete-list "<name>" [-y]
+python scripts/ms-todo-oauth.py delete-list "<name>" [-y]
 ```
 
 | Argument/Option | Required | Description                |
@@ -303,7 +319,7 @@ Output: `✓ List deleted: <name>`
 #### `add` — Add a new task
 
 ```bash
-uv run scripts/ms-todo-oauth.py add "<title>" [options]
+python scripts/ms-todo-oauth.py add "<title>" [options]
 ```
 
 | Option                | Required | Default        | Description                                                                                                                                                                                                                             |
@@ -337,25 +353,25 @@ uv run scripts/ms-todo-oauth.py add "<title>" [options]
 
 ```bash
 # Simple task
-uv run scripts/ms-todo-oauth.py add "Buy milk" -l "Shopping"
+python scripts/ms-todo-oauth.py add "Buy milk" -l "Shopping"
 
 # High priority task due in 3 days
-uv run scripts/ms-todo-oauth.py add "Submit report" -l "Work" -p high -d 3
+python scripts/ms-todo-oauth.py add "Submit report" -l "Work" -p high -d 3
 
 # Task with reminder in 2 hours
-uv run scripts/ms-todo-oauth.py add "Call client" -r 2h
+python scripts/ms-todo-oauth.py add "Call client" -r 2h
 
 # Task with specific date and time reminder
-uv run scripts/ms-todo-oauth.py add "Meeting" -d 2026-03-15 -r "2026-03-15 14:30"
+python scripts/ms-todo-oauth.py add "Meeting" -d 2026-03-15 -r "2026-03-15 14:30"
 
 # Daily recurring task
-uv run scripts/ms-todo-oauth.py add "Daily standup" -l "Work" -R daily
+python scripts/ms-todo-oauth.py add "Daily standup" -l "Work" -R daily
 
 # Weekday recurring task  
-uv run scripts/ms-todo-oauth.py add "Gym" -R weekdays -l "Personal"
+python scripts/ms-todo-oauth.py add "Gym" -R weekdays -l "Personal"
 
 # Task with all options
-uv run scripts/ms-todo-oauth.py add "Project Review" \
+python scripts/ms-todo-oauth.py add "Project Review" \
   -l "Work" \
   -p high \
   -d 7 \
@@ -364,13 +380,13 @@ uv run scripts/ms-todo-oauth.py add "Project Review" \
   -t "work,important,meeting"
 
 # Chinese task with emoji
-uv run scripts/ms-todo-oauth.py add "🎉 完成项目" -l "任务" -p high
+python scripts/ms-todo-oauth.py add "🎉 完成项目" -l "任务" -p high
 ```
 
 #### `complete` — Mark a task as completed
 
 ```bash
-uv run scripts/ms-todo-oauth.py complete "<title>" [-l "<list>"]
+python scripts/ms-todo-oauth.py complete "<title>" [-l "<list>"]
 ```
 
 | Option         | Required | Default        | Description                      |
@@ -387,7 +403,7 @@ Output: `✓ Task completed: <title>`
 #### `delete` — Delete a task
 
 ```bash
-uv run scripts/ms-todo-oauth.py delete "<title>" [-l "<list>"] [-y]
+python scripts/ms-todo-oauth.py delete "<title>" [-l "<list>"] [-y]
 ```
 
 | Option         | Required | Default        | Description                      |
@@ -409,7 +425,7 @@ Output: `✓ Task deleted: <title>`
 #### `tasks` — List tasks in a specific list
 
 ```bash
-uv run scripts/ms-todo-oauth.py tasks "<list>" [-a]
+python scripts/ms-todo-oauth.py tasks "<list>" [-a]
 ```
 
 | Option        | Required | Description                                        |
@@ -441,7 +457,7 @@ uv run scripts/ms-todo-oauth.py tasks "<list>" [-a]
 #### `pending` — All incomplete tasks across all lists
 
 ```bash
-uv run scripts/ms-todo-oauth.py pending [-g]
+python scripts/ms-todo-oauth.py pending [-g]
 ```
 
 | Option          | Required | Description           |
@@ -477,7 +493,7 @@ uv run scripts/ms-todo-oauth.py pending [-g]
 #### `today` — Tasks due today
 
 ```bash
-uv run scripts/ms-todo-oauth.py today
+python scripts/ms-todo-oauth.py today
 ```
 
 Lists incomplete tasks with due date matching today's date.
@@ -498,7 +514,7 @@ If no tasks: `📅 No tasks due today`
 #### `overdue` — Overdue tasks
 
 ```bash
-uv run scripts/ms-todo-oauth.py overdue
+python scripts/ms-todo-oauth.py overdue
 ```
 
 Lists incomplete tasks past their due date, sorted by days overdue.
@@ -518,7 +534,7 @@ If no overdue tasks: `✓ No overdue tasks`
 #### `detail` — View full task details
 
 ```bash
-uv run scripts/ms-todo-oauth.py detail "<title>" [-l "<list>"]
+python scripts/ms-todo-oauth.py detail "<title>" [-l "<list>"]
 ```
 
 | Option         | Required | Default        | Description                                        |
@@ -566,7 +582,7 @@ When multiple tasks match:
 #### `search` — Search tasks by keyword
 
 ```bash
-uv run scripts/ms-todo-oauth.py search "<keyword>"
+python scripts/ms-todo-oauth.py search "<keyword>"
 ```
 
 Searches across **all lists** in both task titles and descriptions (case-insensitive).
@@ -587,7 +603,7 @@ Searches across **all lists** in both task titles and descriptions (case-insensi
 #### `stats` — Task statistics
 
 ```bash
-uv run scripts/ms-todo-oauth.py stats
+python scripts/ms-todo-oauth.py stats
 ```
 
 Shows aggregate statistics across all lists.
@@ -610,7 +626,7 @@ Shows aggregate statistics across all lists.
 #### `export` — Export all tasks to JSON
 
 ```bash
-uv run scripts/ms-todo-oauth.py export [-o "<filename>"]
+python scripts/ms-todo-oauth.py export [-o "<filename>"]
 ```
 
 | Option           | Required | Default              | Description      |
@@ -664,11 +680,11 @@ Exports complete task data from all lists in JSON format.
 | Error                                           | Cause                             | Resolution                                                                  |
 | ----------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------- |
 | `❌ Not logged in`                            | No cached token or token expired  | Run `login get` then `login verify <code>`                              |
-| `ModuleNotFoundError: No module named 'msal'` | Dependencies not installed        | Run `uv sync` or `pip install -r requirements.txt`                      |
+| `ModuleNotFoundError: No module named 'msal'` | Dependencies not installed        | Run `python -m pip install -r requirements.txt` or `pip install -r requirements.txt`                      |
 | `❌ List not found: <name>`                   | Specified list does not exist     | Check list name with `lists` command. Note: exact match required.         |
 | `❌ Task not found: <name>`                   | No task with exact matching title | Use `search` to find exact title, or `tasks "<list>"` to list all tasks |
-| `❌ Error: Invalid isoformat string`          | DateTime parsing error            | This should not occur in v1.1.0+. If you see this, report as bug.           |
-| `❌ Error: Unsupported HTTP method`           | Internal API error                | This should not occur in v1.1.0+. If you see this, report as bug.           |
+| `❌ Error: Invalid isoformat string`          | DateTime parsing error            | This should not occur in the current unreleased maintenance state. If you see this, report as bug. |
+| `❌ Error: Unsupported HTTP method`           | Internal API error                | This should not occur in the current unreleased maintenance state. If you see this, report as bug. |
 | `❌ Error: <API error message>`               | Microsoft Graph API error         | Retry; check network; use `--debug` for full details                      |
 | `Network error` / `Connection timeout`      | No internet or API unreachable    | Check network connection; verify access to graph.microsoft.com              |
 
@@ -684,7 +700,13 @@ Run the full test suite:
 
 ```bash
 cd <skill-directory>
-python3 test_ms_todo_oauth.py
+python scripts/test_ms_todo_oauth.py
+```
+
+Run only non-destructive CLI/configuration checks:
+
+```bash
+python scripts/test_ms_todo_oauth.py --preflight-only
 ```
 
 **Prerequisites:**
@@ -693,9 +715,10 @@ python3 test_ms_todo_oauth.py
 - Internet connection required
 - Approximately 2-3 minutes to complete
 
-**Test Coverage** (29 tests):
+**Test Coverage** (33 tests):
 
 - ✅ Authentication (login/logout)
+- ✅ CLI setup, credential override, and authorization-code normalization preflight checks
 - ✅ List management (create, delete, list)
 - ✅ Basic task operations (add, complete, delete, list)
 - ✅ Task options (priorities, due dates, reminders, descriptions, tags)
@@ -712,7 +735,7 @@ python3 test_ms_todo_oauth.py
 TEST SUMMARY
 ========================================================================
 
-Total tests: 29
+Total tests: 33
 Passed: 29
 Failed: 0
 Pass rate: 100.0%
@@ -748,11 +771,11 @@ If tests are interrupted, you may need to manually delete leftover test lists.
 ### Critical Rules
 
 1. **Working directory**: Always `cd` to the directory containing this SKILL.md before running commands.
-2. **Dependency installation**: Before first use or when encountering import errors, run `uv sync` to ensure all dependencies are installed.
+2. **Dependency installation**: Before first use or when encountering import errors, run `python -m pip install -r requirements.txt` to ensure all dependencies are installed.
 3. **Check authentication first**: Before any operation, verify authentication status:
 
    ```bash
-   uv run scripts/ms-todo-oauth.py lists
+   python scripts/ms-todo-oauth.py lists
    ```
 
    If this returns "Not logged in" error (exit code 1), initiate the login flow.
@@ -775,10 +798,11 @@ If tests are interrupted, you may need to manually delete leftover test lists.
      - The deletion intent is unambiguous and confirmed through conversation
    - When in doubt, ask the user for confirmation instead of using `-y`
    - These operations return exit code 1 on failure (resource not found)
-6. **Global option placement**: `-v`, `--debug`, and `--reauth` must come BEFORE the subcommand:
+6. **Global option placement**: `-v`, `--debug`, `--reauth`, `--client-id`, `--client-secret`, and `--tenant-id` must come BEFORE the subcommand:
 
-   - ✅ `uv run scripts/ms-todo-oauth.py -v lists`
-   - ❌ `uv run scripts/ms-todo-oauth.py lists -v`
+   - ✅ `python scripts/ms-todo-oauth.py -v lists`
+   - ✅ `python scripts/ms-todo-oauth.py --client-id "<id>" --client-secret "<secret>" lists`
+   - ❌ `python scripts/ms-todo-oauth.py lists -v`
 7. **Login flow**:
 
    - Do NOT call `login verify` until user confirms they've completed browser authentication
@@ -796,15 +820,15 @@ If tests are interrupted, you may need to manually delete leftover test lists.
 Step 1: Setup and Authentication Check
 ---------------------------------------
 cd <skill_directory>
-uv sync                                       # Ensure dependencies (first time only)
-uv run scripts/ms-todo-oauth.py lists          # Test auth & see available lists
+python -m pip install -r requirements.txt                                       # Ensure dependencies (first time only)
+python scripts/ms-todo-oauth.py lists          # Test auth & see available lists
 
 If exit code is 1 and output contains "Not logged in":
-  a. uv run scripts/ms-todo-oauth.py login get
+  a. python scripts/ms-todo-oauth.py login get
   b. Present URL to user
   c. Explain: "Visit this URL, login, and copy the 'code' parameter from callback URL"
   d. Wait for user to provide authorization code
-  e. uv run scripts/ms-todo-oauth.py login verify "<code>"
+  e. python scripts/ms-todo-oauth.py login verify "<code>"
   f. Verify success (exit code 0)
 
 Step 2: Task Analysis and List Selection
@@ -822,7 +846,7 @@ When user requests to add task(s):
 Step 3: Execute Operation
 --------------------------
 Add task with appropriate options:
-  uv run scripts/ms-todo-oauth.py add "Task Title" \
+  python scripts/ms-todo-oauth.py add "Task Title" \
     -l "Work" \
     -p high \
     -d 3 \
@@ -838,7 +862,7 @@ Check exit code:
   - 2: Invalid args → Fix command syntax
 
 Optionally verify:
-  uv run scripts/ms-todo-oauth.py tasks "<list>"  # Show updated list
+  python scripts/ms-todo-oauth.py tasks "<list>"  # Show updated list
 ```
 
 ### Task Title Matching Rules
@@ -852,11 +876,11 @@ Optionally verify:
 
 ```bash
 # Find task with fuzzy search
-uv run scripts/ms-todo-oauth.py search "report"
+python scripts/ms-todo-oauth.py search "report"
 # Output shows: "Complete Q1 Report"
 
 # Use exact title from search results
-uv run scripts/ms-todo-oauth.py complete "Complete Q1 Report" -l "Work"
+python scripts/ms-todo-oauth.py complete "Complete Q1 Report" -l "Work"
 ```
 
 ### Default List Behavior
@@ -873,12 +897,12 @@ uv run scripts/ms-todo-oauth.py complete "Complete Q1 Report" -l "Work"
 
 ```bash
 # First check available lists
-uv run scripts/ms-todo-oauth.py lists
+python scripts/ms-todo-oauth.py lists
 
 # Categorize intelligently:
-uv run scripts/ms-todo-oauth.py add "Buy milk" -l "Shopping"
-uv run scripts/ms-todo-oauth.py add "Finish report" -l "Work" -p high -d 2
-uv run scripts/ms-todo-oauth.py add "Call dentist" -l "Personal"
+python scripts/ms-todo-oauth.py add "Buy milk" -l "Shopping"
+python scripts/ms-todo-oauth.py add "Finish report" -l "Work" -p high -d 2
+python scripts/ms-todo-oauth.py add "Call dentist" -l "Personal"
 # Or use default list if no specific context: add "Call dentist"
 ```
 
@@ -891,25 +915,25 @@ uv run scripts/ms-todo-oauth.py add "Call dentist" -l "Personal"
 **Daily task review:**
 
 ```bash
-uv run scripts/ms-todo-oauth.py today          # Check today's tasks
-uv run scripts/ms-todo-oauth.py overdue        # Check overdue tasks
-uv run scripts/ms-todo-oauth.py -v pending -g  # Review all pending, grouped
+python scripts/ms-todo-oauth.py today          # Check today's tasks
+python scripts/ms-todo-oauth.py overdue        # Check overdue tasks
+python scripts/ms-todo-oauth.py -v pending -g  # Review all pending, grouped
 ```
 
 **Adding various task types:**
 
 ```bash
 # Simple task (default list)
-uv run scripts/ms-todo-oauth.py add "Buy milk"
+python scripts/ms-todo-oauth.py add "Buy milk"
 
 # Work task with priority and deadline
-uv run scripts/ms-todo-oauth.py add "Quarterly review" -l "Work" -p high -d 7
+python scripts/ms-todo-oauth.py add "Quarterly review" -l "Work" -p high -d 7
 
 # Task with reminder
-uv run scripts/ms-todo-oauth.py add "Call client" -r 3h
+python scripts/ms-todo-oauth.py add "Call client" -r 3h
 
 # Detailed task with all options
-uv run scripts/ms-todo-oauth.py add "Project meeting" \
+python scripts/ms-todo-oauth.py add "Project meeting" \
   -l "Work" \
   -p high \
   -d 2026-03-15 \
@@ -918,44 +942,60 @@ uv run scripts/ms-todo-oauth.py add "Project meeting" \
   -t "meeting,important,Q1"
 
 # Recurring tasks
-uv run scripts/ms-todo-oauth.py add "Daily standup" -R daily -l "Work"
-uv run scripts/ms-todo-oauth.py add "Weekly review" -R weekly -d 7
-uv run scripts/ms-todo-oauth.py add "Gym" -R weekdays -l "Personal"
-uv run scripts/ms-todo-oauth.py add "Monthly report" -R monthly -p high
+python scripts/ms-todo-oauth.py add "Daily standup" -R daily -l "Work"
+python scripts/ms-todo-oauth.py add "Weekly review" -R weekly -d 7
+python scripts/ms-todo-oauth.py add "Gym" -R weekdays -l "Personal"
+python scripts/ms-todo-oauth.py add "Monthly report" -R monthly -p high
 ```
 
 **Task completion workflow:**
 
 ```bash
 # Search for task
-uv run scripts/ms-todo-oauth.py search "report"
+python scripts/ms-todo-oauth.py search "report"
 
 # Complete using exact title from search results
-uv run scripts/ms-todo-oauth.py complete "Quarterly review" -l "Work"
+python scripts/ms-todo-oauth.py complete "Quarterly review" -l "Work"
 ```
 
 **Data management:**
 
 ```bash
 # Export for backup
-uv run scripts/ms-todo-oauth.py export -o "backup_$(date +%Y%m%d).json"
+python scripts/ms-todo-oauth.py export -o "backup_$(date +%Y%m%d).json"
 
 # View statistics
-uv run scripts/ms-todo-oauth.py stats
+python scripts/ms-todo-oauth.py stats
 ```
 
 ---
 
 ## Changelog
 
-### Version 1.1.0 (Current)
+### Unreleased
+
+- Normalize `login verify` input so URL-encoded codes and full callback URLs work
+- Added preflight coverage for authorization-code URL decoding and callback extraction
+- Updated login instructions to quote authorization codes in the shell
+- Added non-destructive preflight tests for help output and credential resolution
+- Added `--preflight-only` mode for safe local verification without live To Do changes
+- Updated documented test count to 33 tests
+- Added credential override support through CLI options and environment variables
+- Kept the existing built-in OAuth app credentials as fallback defaults
+- Made the skill description more agent-neutral for OpenClaw-style usage
+- Fixed setup workflow to match the existing `requirements.txt`-only package layout
+- Replaced stale `uv sync` guidance with active Python/Conda installation commands
+- Corrected automated test paths and OAuth callback guidance
+- Added stronger handling guidance for embedded OAuth app credentials
+
+### Version 1.0.5 (Current)
 
 - ✅ **Fixed**: DateTime parsing errors (Microsoft's 7-decimal format)
 - ✅ **Fixed**: HTTP method parameter order bugs
 - ✅ **Fixed**: Missing `start_date` parameter in `create_task()`
 - ✅ **Fixed**: Missing `complete_task()` method
 - ✅ **Fixed**: Error exit codes now correctly return 1 on failure
-- ✅ **Added**: Comprehensive test suite (29 automated tests)
+- ✅ **Added**: Comprehensive test suite (33 automated tests)
 - ✅ **Added**: Better error messages and troubleshooting
 - ✅ **Improved**: OAuth2 authentication flow documentation
 - ✅ **Improved**: Unicode and emoji support documentation
@@ -989,14 +1029,14 @@ uv run scripts/ms-todo-oauth.py stats
 - **Cause**: Token expired and auto-refresh failed
 - **Solution**: Run `--reauth` to force fresh login:
   ```bash
-  uv run scripts/ms-todo-oauth.py --reauth lists
+  python scripts/ms-todo-oauth.py --reauth lists
   ```
 
 ### Import/Dependency Issues
 
 **Problem:** `ModuleNotFoundError: No module named 'msal'`
 
-- **Solution**: Install dependencies: `uv sync` or `pip install -r requirements.txt`
+- **Solution**: Install dependencies: `python -m pip install -r requirements.txt` or `pip install -r requirements.txt`
 
 **Problem:** `uv: command not found`
 
@@ -1012,8 +1052,8 @@ uv run scripts/ms-todo-oauth.py stats
 
 **Problem:** Unexpected API errors
 
-- **Try**: Re-authenticate: `uv run scripts/ms-todo-oauth.py --reauth lists`
-- **Try**: Debug mode: `uv run scripts/ms-todo-oauth.py --debug <command>`
+- **Try**: Re-authenticate: `python scripts/ms-todo-oauth.py --reauth lists`
+- **Try**: Debug mode: `python scripts/ms-todo-oauth.py --debug <command>`
 
 ### Task/List Not Found
 
@@ -1031,28 +1071,27 @@ uv run scripts/ms-todo-oauth.py stats
 
 **Problem:** Tests failing with datetime errors
 
-- **Solution**: Ensure you've applied all v1.1.0 fixes
+- **Solution**: Ensure the current unreleased maintenance fixes are present
 - **Check**: Verify `_parse_ms_datetime()` helper function exists
 
 **Problem:** Tests failing with "Not logged in"
 
 - **Solution**: Authenticate before running tests:
   ```bash
-  uv run scripts/ms-todo-oauth.py login get
+  python scripts/ms-todo-oauth.py login get
   # Complete browser flow
-  uv run scripts/ms-todo-oauth.py login verify <code>
+  python scripts/ms-todo-oauth.py login verify "<code-or-callback-url>"
   # Then run tests
-  python3 test_ms_todo_oauth.py
+  python scripts/test_ms_todo_oauth.py
   ```
 
 ---
 
 ## Additional Resources
 
-- **Test Suite**: `test_ms_todo_oauth.py` - Automated tests
-- **Manual Tests**: `MANUAL_TEST_CHECKLIST.txt` - Step-by-step testing guide
-- **Quick Reference**: `QUICK_REFERENCE.txt` - Command cheat sheet
-- **Bug Fixes**: `COMPLETE_FIX_PATCH.txt` - Documentation of v1.1.0 fixes
+- **Test Suite**: `scripts/test_ms_todo_oauth.py` - Automated tests
+- **Manual Tests**: `scripts/MANUAL_TEST_CHECKLIST.txt` - Step-by-step testing guide
+- **Quick Reference**: `scripts/QUICK_REFERENCE.txt` - Command cheat sheet
 
 ---
 
@@ -1068,7 +1107,7 @@ uv run scripts/ms-todo-oauth.py stats
 **Testing New Features:**
 
 - Always run the test suite after code changes
-- Add new test cases to `test_ms_todo_oauth.py` for new features
+- Add new test cases to `scripts/test_ms_todo_oauth.py` for new features
 - Update `MANUAL_TEST_CHECKLIST.txt` with manual test procedures
 
 ---
@@ -1079,6 +1118,6 @@ MIT License - See LICENSE file for details
 
 ---
 
-**Version**: 1.1.0
+**Version**: 1.0.5
 **Last Updated**: 2026-02-13
 **Status**: ✅ Fully Tested & Production Ready
