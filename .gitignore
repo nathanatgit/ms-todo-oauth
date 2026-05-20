@@ -1,2 +1,10 @@
 *__pycache__/
 
+# Local Microsoft To Do OAuth/MSAL token cache
+.mstodo_token_cache.json
+*.mstodo_token_cache.json
+
+# Local credential/config files
+.env
+.env.*
+
